@@ -1,5 +1,5 @@
 package musicservice.model;
-
+//import java.util.ArrayList;
 import java.util.Objects;
 
 public class Track {
@@ -20,9 +20,13 @@ public class Track {
     //переопред
     @Override
     public boolean equals(Object o) {
-        if (this == o) return true; //с самим собой =
-        if (!(o instanceof Track)) return false; //не трек не равны
-        return id == ((Track) o).id; // =  id 
+        if (this == o) {
+            return true; //с самим собой =
+        }
+        if (!(o instanceof Track)) {
+            return false; //не трек не равны
+        }
+        return id == ((Track) o).id; // =  id
     }
 
     @Override

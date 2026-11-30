@@ -4,7 +4,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-<!--коп арт в лок реп-->
+    <!--коп арт в лок реп-->
 
     <modelVersion>4.0.0</modelVersion>
 
@@ -14,8 +14,6 @@
     <packaging>jar</packaging>
     <!-- зад знач исп в др месте и завис-->
 
-
-
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
@@ -23,6 +21,9 @@
         <junit.version>5.10.2</junit.version>
         <surefire.plugin.version>3.6.0</surefire.plugin.version>
         <jar.plugin.version>3.5.1</jar.plugin.version>
+        <slf4j.version>2.0.12</slf4j.version>
+        <logback.version>1.5.3</logback.version>
+        <checkstyle.plugin.version>3.3.1</checkstyle.plugin.version>
     </properties>
 
     <dependencies>
@@ -32,8 +33,21 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- Логирование: фасад SLF4J и реализация Logback -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <version>${logback.version}</version>
+        </dependency>
     </dependencies>
-<!--запуск тест и джар-->
+
+    <!--запуск тест и джар-->
     <build>
         <plugins>
             <plugin>
@@ -53,6 +67,29 @@
                         </manifest>
                     </archive>
                 </configuration>
+            </plugin>
+
+            <!-- Статический анализ кода Checkstyle -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle.plugin.version}</version>
+                <configuration>
+                    <configLocation>checkstyle.xml</configLocation>
+                    <encoding>UTF-8</encoding>
+                    <consoleOutput>true</consoleOutput>
+                    <failsOnError>true</failsOnError>
+                    <violationSeverity>error</violationSeverity>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>validate</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
