@@ -1,6 +1,5 @@
 package musicservice.model;
 import java.util.Objects;
-
 public class Track {
     private final int id;
     private final String title;

@@ -23,6 +23,7 @@
         <jar.plugin.version>3.5.1</jar.plugin.version>
         <slf4j.version>2.0.12</slf4j.version>
         <logback.version>1.5.3</logback.version>
+        <!--верс пл-->
         <checkstyle.plugin.version>3.3.1</checkstyle.plugin.version>
     </properties>
 
@@ -34,7 +35,7 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Логирование: фасад SLF4J и реализация Logback -->
+        <!-- Логирование: фасад SLF4J (интерфейс) и реализация Logback -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -69,7 +70,7 @@
                 </configuration>
             </plugin>
 
-            <!-- Статический анализ кода Checkstyle -->
+            <!-- сheckstyle во вт стр связ с мавен-->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
@@ -79,6 +80,7 @@
                     <encoding>UTF-8</encoding>
                     <consoleOutput>true</consoleOutput>
                     <failsOnError>true</failsOnError>
+                    <!-- Уровень серьезности нарушений -->
                     <violationSeverity>error</violationSeverity>
                 </configuration>
                 <executions>

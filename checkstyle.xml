@@ -7,7 +7,6 @@
     <property name="charset" value="UTF-8"/>
     <property name="severity" value="error"/>
 
-    <!-- Максимальная длина строки: не более 120 символов -->
     <module name="LineLength">
         <property name="max" value="120"/>
     </module>

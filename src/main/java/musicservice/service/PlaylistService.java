@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class PlaylistService {
+    //строка для создания экз логгер
     private static final Logger log = LoggerFactory.getLogger(PlaylistService.class);
     private static final int MIN_RECOMMENDED_TRACKS = 3;
 
