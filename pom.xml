@@ -1,19 +1,16 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Все настр проекта и в. пом-->
-
+<!--  Все настр проекта и в. пом -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <!--коп арт в лок реп-->
-
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <!-- коп арт в лок реп -->
     <modelVersion>4.0.0</modelVersion>
-
     <groupId>by.university</groupId>
     <artifactId>music-lab</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
-    <!-- зад знач исп в др месте и завис-->
 
+    <!--  зад знач исп в др месте и завис -->
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
@@ -23,7 +20,8 @@
         <jar.plugin.version>3.5.1</jar.plugin.version>
         <slf4j.version>2.0.12</slf4j.version>
         <logback.version>1.5.3</logback.version>
-        <!--верс пл-->
+        <micrometer.version>1.13.6</micrometer.version>
+        <!-- верс пл -->
         <checkstyle.plugin.version>3.3.1</checkstyle.plugin.version>
     </properties>
 
@@ -34,8 +32,7 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
-
-        <!-- Логирование: фасад SLF4J (интерфейс) и реализация Logback -->
+        <!--  Логирование: фасад SLF4J (интерфейс) и реализация Logback  -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -46,9 +43,20 @@
             <artifactId>logback-classic</artifactId>
             <version>${logback.version}</version>
         </dependency>
+        <!-- Метрики: Micrometer и Prometheus Registry -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <version>${micrometer.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <version>${micrometer.version}</version>
+        </dependency>
     </dependencies>
 
-    <!--запуск тест и джар-->
+    <!-- запуск тест и джар -->
     <build>
         <plugins>
             <plugin>
@@ -56,7 +64,6 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${surefire.plugin.version}</version>
             </plugin>
-
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
@@ -69,18 +76,16 @@
                     </archive>
                 </configuration>
             </plugin>
-
-            <!-- сheckstyle во вт стр связ с мавен-->
+            <!--  сheckstyle во вт стр связ с мавен -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <version>${checkstyle.plugin.version}</version>
                 <configuration>
                     <configLocation>checkstyle.xml</configLocation>
-                    <encoding>UTF-8</encoding>
                     <consoleOutput>true</consoleOutput>
                     <failsOnError>true</failsOnError>
-                    <!-- Уровень серьезности нарушений -->
+                    <!--  Уровень серьезности нарушений  -->
                     <violationSeverity>error</violationSeverity>
                 </configuration>
                 <executions>

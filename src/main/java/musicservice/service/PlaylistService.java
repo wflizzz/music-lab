@@ -1,5 +1,6 @@
 package musicservice.service;
-//бизнес-логика
+
+import musicservice.metrics.MusicMetrics;
 import musicservice.model.Playlist;
 import musicservice.model.Track;
 import musicservice.model.User;
@@ -8,47 +9,81 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class PlaylistService {
-    //строка для создания экз логгер
     private static final Logger log = LoggerFactory.getLogger(PlaylistService.class);
     private static final int MIN_RECOMMENDED_TRACKS = 3;
 
-    //поле для хранения репозитория (для внедрения разных реализаций)
     private final PlaylistRepository repository;
-    //к с внедрением зависимости - подм реп
-//!!! сл св
+    private final MusicMetrics metrics;
+
     public PlaylistService(PlaylistRepository repository) {
+        this(repository, new MusicMetrics());
+    }
+
+    public PlaylistService(PlaylistRepository repository, MusicMetrics metrics) {
         this.repository = repository;
+        this.metrics = metrics;
+    }
+
+    public MusicMetrics getMetrics() {
+        return metrics;
     }
 
     public Playlist createPlaylist(int id, String name, User owner) {
         Playlist playlist = new Playlist(id, name, owner);
         repository.save(playlist);
+        metrics.recordSuccess();
+        log.info("Created playlist id {} with name '{}'", id, name);
         return playlist;
     }
 
-//в несущ плейлист трек добавить нельзя
-
     public void addTrack(int playlistId, Track track) {
         Playlist playlist = repository.findById(playlistId);
-        //не нашли - исключение
+
         if (playlist == null) {
-            log.error("Ошибка добавления трека '{}': плейлист с id {} не найден", track, playlistId);
-            throw new IllegalArgumentException("Плейлист с id " + playlistId + " не найден");
+            metrics.recordError();
+            log.error("Cannot add track '{}': playlist id {} not found",
+                    track, playlistId);
+            throw new IllegalArgumentException("Playlist id " + playlistId + " not found");
         }
 
         if (playlist.containsTrack(track)) {
-            log.error("Ошибка добавления трека '{}': композиция уже есть в плейлисте id {}", track, playlistId);
-            throw new IllegalStateException("Композиция '" + track + "' уже есть в плейлисте");
+            metrics.recordError();
+            log.error("Cannot add track '{}': track already exists in playlist id {}",
+                    track, playlistId);
+            throw new IllegalStateException("Track '" + track + "' already exists");
         }
 
         playlist.addTrack(track);
         repository.save(playlist);
-        log.info("Трек '{}' успешно добавлен в плейлист id {} (текущее количество треков: {})",
+        metrics.recordSuccess();
+
+        log.info("Track '{}' added to playlist id {} (total tracks: {})",
                 track, playlistId, playlist.getTracks().size());
 
         if (playlist.getTracks().size() < MIN_RECOMMENDED_TRACKS) {
-            log.warn("В плейлисте id {} недостаточно треков: {} из {} необходимых",
+            log.warn("Playlist id {} has too few tracks: {} of {} recommended",
                     playlistId, playlist.getTracks().size(), MIN_RECOMMENDED_TRACKS);
         }
+    }
+
+    public void playTrack(int playlistId, Track track, boolean available) {
+        Playlist playlist = repository.findById(playlistId);
+
+        if (playlist == null) {
+            metrics.recordError();
+            log.error("Cannot play track '{}': playlist id {} not found",
+                    track, playlistId);
+            throw new IllegalArgumentException("Playlist id " + playlistId + " not found");
+        }
+
+        if (!available || !playlist.containsTrack(track)) {
+            metrics.recordTrackUnavailable();
+            log.warn("Attempt to play unavailable track '{}' in playlist id {}",
+                    track, playlistId);
+            throw new IllegalStateException("Track '" + track + "' is unavailable");
+        }
+
+        metrics.recordTrackPlaySuccess();
+        log.info("Playing track '{}' from playlist id {}", track, playlistId);
     }
 }

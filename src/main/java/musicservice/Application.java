@@ -1,6 +1,9 @@
 package musicservice;
 
-import musicservice.model.Playlist;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Scanner;
+import musicservice.metrics.MusicMetrics;
 import musicservice.model.Track;
 import musicservice.model.User;
 import musicservice.repository.InMemoryPlaylistRepository;
@@ -11,37 +14,62 @@ import org.slf4j.LoggerFactory;
 
 public class Application {
     private static final Logger log = LoggerFactory.getLogger(Application.class);
+    private static final int PLAYLIST_ID = 1;
 
-    //т внедр зав
-    public static void main(String[] args) {
-
+    public static void main(String[] args) throws IOException {
         PlaylistRepository repository = new InMemoryPlaylistRepository();
-        //созд сервис и передаем ему реп через к
-        //!!!
-        PlaylistService service = new PlaylistService(repository);
 
-        User user = new User(1, "алина");
-        Track track1 = new Track(1, "песня 1", "певец 1");
-        Track track2 = new Track(2, "песня 2", "певец 2");
-        Track track3 = new Track(3, "песня 3", "певец 3");
+        try (MusicMetrics metrics = new MusicMetrics();
+             Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8)) {
 
-        service.createPlaylist(1, "любимые треки", user);
+            PlaylistService service = new PlaylistService(repository, metrics);
 
-        // 1-й и 2-й треки: добавление идет через INFO, но срабатывает WARN (меньше 3 треков)
-        service.addTrack(1, track1);
-        service.addTrack(1, track2);
+            User user = new User(1, "Alina");
+            Track track1 = new Track(1, "Track 1", "Artist 1");
+            Track track2 = new Track(2, "Track 2", "Artist 2");
+            Track track3 = new Track(3, "Track 3", "Artist 3");
+            Track unavailableTrack = new Track(4, "Unavailable track", "Artist 4");
 
-        // 3-й трек: необходимое количество достигнуто, WARN уже не появляется
-        service.addTrack(1, track3);
+            service.createPlaylist(PLAYLIST_ID, "Favorite tracks", user);
+            service.addTrack(PLAYLIST_ID, track1);
+            service.addTrack(PLAYLIST_ID, track2);
+            service.addTrack(PLAYLIST_ID, track3);
 
-        // Ошибочный сценарий: дубликат трека -> ERROR
-        try {
-            service.addTrack(1, track1);
-        } catch (IllegalStateException e) {
-            log.warn("Перехвачено исключение при повторном добавлении трека: {}", e.getMessage());
+            metrics.startServer();
+
+            while (true) {
+                System.out.println("\n1 - Play track 1");
+                System.out.println("2 - Play track 2");
+                System.out.println("3 - Play unavailable track (error)");
+                System.out.println("4 - Add duplicate track (error)");
+                System.out.println("5 - Show playlist");
+                System.out.println("0 - Exit");
+                System.out.print("Select an option: ");
+                System.out.flush();
+
+                if (!scanner.hasNextLine()) {
+                    break;
+                }
+
+                String choice = scanner.nextLine().trim();
+
+                if ("0".equals(choice)) {
+                    break;
+                }
+
+                try {
+                    switch (choice) {
+                        case "1" -> service.playTrack(PLAYLIST_ID, track1, true);
+                        case "2" -> service.playTrack(PLAYLIST_ID, track2, true);
+                        case "3" -> service.playTrack(PLAYLIST_ID, unavailableTrack, false);
+                        case "4" -> service.addTrack(PLAYLIST_ID, track1);
+                        case "5" -> System.out.println(repository.findById(PLAYLIST_ID).getTracks());
+                        default -> System.out.println("Unknown command");
+                    }
+                } catch (IllegalArgumentException | IllegalStateException e) {
+                    log.warn("Operation failed: {}", e.getMessage());
+                }
+            }
         }
-
-        Playlist playlist = repository.findById(1);
-        log.info("Итоговый список треков в плейлисте: {}", playlist.getTracks());
     }
 }
