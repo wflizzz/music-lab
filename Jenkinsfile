@@ -1,5 +1,8 @@
 pipeline {
     agent any
+    environment {
+    MAVEN_OPTS = '-Dmaven.repo.local=C:/ProgramData/Jenkins/maven-repository'
+    }
     options {
         skipDefaultCheckout(true)
     }
