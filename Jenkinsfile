@@ -41,8 +41,7 @@ pipeline {
 
         stage('Package') {
             steps {
-                bat 'mvn package -DskipTests dependency:copy-dependencies -DincludeScope=runtime'
-            }
+                bat 'mvn -U package -DskipTests dependency:copy-dependencies -DincludeScope=runtime'            }
         }
 
         stage('Configuration Check') {
