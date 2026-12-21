@@ -1,9 +1,12 @@
 package musicservice.service;
 
+import musicservice.config.ApplicationConfig;
 import musicservice.model.Playlist;
 import musicservice.model.Track;
 import musicservice.model.User;
 import musicservice.repository.InMemoryPlaylistRepository;
+import musicservice.metrics.MusicMetrics;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -13,15 +16,23 @@ import static org.junit.jupiter.api.Assertions.*;
 class PlaylistServiceExtraTest {
 
     private PlaylistService service;
+    private MusicMetrics metrics;
     private final User owner = new User(1, "Алина");
 
     //подг тест окр
     @BeforeEach
     void setUp() {
-        service = new PlaylistService(new InMemoryPlaylistRepository());
+        metrics = new MusicMetrics();
+        service = new PlaylistService(
+                new InMemoryPlaylistRepository(), metrics, new ApplicationConfig("test", 6, 4));
     }
 
     //пров созд листа и правильность сохр его владельца
+    @AfterEach
+    void tearDown() {
+        metrics.close();
+    }
+
     @Test
     void createPlaylist_returnsPlaylistWithOwner() {
         Playlist playlist = service.createPlaylist(1, "любимое", owner);

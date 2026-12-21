@@ -1,5 +1,6 @@
 package musicservice.metrics;
 
+import musicservice.config.ApplicationConfig;
 import musicservice.model.Track;
 import musicservice.model.User;
 import musicservice.repository.InMemoryPlaylistRepository;
@@ -12,7 +13,8 @@ class MusicMetricsTest {
     @Test
     void successfulAndFailedOperationsChangeMetrics() {
         try (MusicMetrics metrics = new MusicMetrics()) {
-            PlaylistService service = new PlaylistService(new InMemoryPlaylistRepository(), metrics);
+            PlaylistService service = new PlaylistService(
+                    new InMemoryPlaylistRepository(), metrics, new ApplicationConfig("test", 6, 4));
             Track available = new Track(1, "Track", "Artist");
             Track unavailable = new Track(2, "Unavailable", "Artist");
             assertMetric(metrics, "application_operations_total", 0);

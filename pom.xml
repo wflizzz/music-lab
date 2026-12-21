@@ -32,7 +32,7 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
-        <!--  Логирование: фасад SLF4J (интерфейс) и реализация Logback  -->
+        <!-- логирование -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -43,7 +43,9 @@
             <artifactId>logback-classic</artifactId>
             <version>${logback.version}</version>
         </dependency>
-        <!-- Метрики: Micrometer и Prometheus Registry -->
+
+
+        <!-- метрики (ч п)-->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-core</artifactId>
@@ -51,10 +53,12 @@
         </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>
+            <!-- преобраз метрик в формат промитеуса -->
             <artifactId>micrometer-registry-prometheus</artifactId>
             <version>${micrometer.version}</version>
         </dependency>
     </dependencies>
+
 
     <!-- запуск тест и джар -->
     <build>
@@ -72,6 +76,8 @@
                     <archive>
                         <manifest>
                             <mainClass>musicservice.Application</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>dependency/</classpathPrefix>
                         </manifest>
                     </archive>
                 </configuration>

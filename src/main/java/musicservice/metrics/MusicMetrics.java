@@ -30,6 +30,7 @@ public class MusicMetrics implements AutoCloseable {
                 .description("Total number of successful operations").register(registry);
         operationsErrorTotal = Counter.builder("application.operations.error")
                 .description("Total number of failed operations").register(registry);
+        //Успешные воспроизведения
         trackPlaybackSuccessTotal = Counter.builder("music.track.playback")
                 .description("Total number of successful track playbacks").register(registry);
         trackUnavailableTotal = Counter.builder("music.track.unavailable")

@@ -1,5 +1,8 @@
 package musicservice.service;
 
+import java.util.HashMap;
+import java.util.Map;
+import musicservice.config.ApplicationConfig;
 import musicservice.metrics.MusicMetrics;
 import musicservice.model.Playlist;
 import musicservice.model.Track;
@@ -14,14 +17,17 @@ public class PlaylistService {
 
     private final PlaylistRepository repository;
     private final MusicMetrics metrics;
+    private final ApplicationConfig config;
+    private final Map<Integer, Integer> listeningMinutes = new HashMap<>();
 
-    public PlaylistService(PlaylistRepository repository) {
-        this(repository, new MusicMetrics());
-    }
-
-    public PlaylistService(PlaylistRepository repository, MusicMetrics metrics) {
+    public PlaylistService(PlaylistRepository repository, MusicMetrics metrics, ApplicationConfig config) {
         this.repository = repository;
         this.metrics = metrics;
+        this.config = config;
+    }
+
+    public int getListeningMinutes(User user) {
+        return listeningMinutes.getOrDefault(user.getId(), 0);
     }
 
     public MusicMetrics getMetrics() {
@@ -51,6 +57,11 @@ public class PlaylistService {
             log.error("Cannot add track '{}': track already exists in playlist id {}",
                     track, playlistId);
             throw new IllegalStateException("Track '" + track + "' already exists");
+        }
+
+        if (playlist.getTracks().size() >= config.getMaxPlaylistTracks()) {
+            metrics.recordError();
+            throw new IllegalStateException("Playlist track limit reached: " + config.getMaxPlaylistTracks());
         }
 
         playlist.addTrack(track);
@@ -83,7 +94,18 @@ public class PlaylistService {
             throw new IllegalStateException("Track '" + track + "' is unavailable");
         }
 
+        Track storedTrack = playlist.getTracks().stream().filter(track::equals).findFirst().orElseThrow();
+        User owner = playlist.getOwner();
+        int used = getListeningMinutes(owner);
+        int limit = config.getMaxListeningMinutes();
+        if (storedTrack.getDurationMinutes() > limit - used) {
+            metrics.recordError();
+            throw new IllegalStateException("Demo listening limit exceeded: " + used + "/" + limit + " minutes");
+        }
+
+        listeningMinutes.put(owner.getId(), used + storedTrack.getDurationMinutes());
         metrics.recordTrackPlaySuccess();
-        log.info("Playing track '{}' from playlist id {}", track, playlistId);
+        log.info("Playing track '{}' from playlist id {} (demo minutes: {}/{})",
+                storedTrack, playlistId, getListeningMinutes(owner), limit);
     }
 }

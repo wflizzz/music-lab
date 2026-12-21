@@ -1,113 +1,262 @@
-# Лабораторная работа №6. Мониторинг музыкального сервиса
+# Лабораторная работа №7 — вариант 11 (музыкальный сервис)
 
-Вариант 11. Проект продолжает ЛР №5: Java 17, Maven, JUnit, Checkstyle, SLF4J/Logback, Git и Jenkins. Музыкальный сервис моделирует воспроизведение треков (аудиофайлы не проигрываются). Добавлены Micrometer, HTTP endpoint метрик, конфигурации Prometheus и Grafana. В архиве сохранена исходная история Git и origin; изменения ЛР6 еще не закоммичены, чтобы можно было показать их на защите.
+Управление конфигурацией Java-приложения и разделение окружений.
+Проект основан на ЛР №6. Сохранены Maven, Git, Checkstyle, JUnit, SLF4J/Logback,
+Micrometer, Prometheus и Grafana. Подробности мониторинга — в README_LR6.md.
 
-## 1. Подготовка и запуск (Windows)
+## 1. Параметры варианта
 
-1. Распаковать архив в отдельную папку, например `D:\labs\music-lab-lr6` (не поверх старого проекта).
-2. Открыть в IntelliJ IDEA папку с `pom.xml` как Maven-проект. Выбрать JDK 17 или новее. Дождаться загрузки Maven-зависимостей (нужен Интернет, если их нет в кэше).
-3. В CMD из корня проекта выполнить:
+| Параметр | dev | test |
+|---|---:|---:|
+| app.environment | dev | test |
+| demo.max.listening.minutes | 3 | 6 |
+| playlist.max.tracks | 2 | 4 |
+
+Оба файла расположены в config/ вне JAR. Все три параметра обязательны.
+Название окружения — строго dev или test, лимиты — положительные целые числа (int).
+Если обязательное значение отсутствует, равно нулю, отрицательное, не является числом
+или указано неизвестное окружение, приложение сообщает о CONFIGURATION ERROR и
+завершается с кодом 2 до бизнес-операций. Отсутствие файла также является ошибкой.
+Путь передается через -Dapp.config либо APP_CONFIG (системное свойство приоритетнее;
+явно переданный пустой путь считается ошибкой).
+
+Время прослушивания в учебном сценарии моделируется, а не измеряется секундомером.
+У каждого демонстрационного трека длительность 2 минуты; сервис суммирует успешные
+прослушивания по идентификатору пользователя в рамках одного запуска приложения.
+Трек целиком отклоняется, если его длительность превышает остаток лимита.
+Неуспешная операция не меняет ни размер плейлиста, ни прослушанное время.
+
+## 2. Запуск на Windows (CMD, не PowerShell)
+
+Распакуйте архив полностью, включая скрытый каталог .git. Откройте папку проекта
+music-lab-lr7 в IntelliJ IDEA как Maven-проект. В терминале CMD из этой папки:
 
 ```bat
 java -version
 mvn -version
-mvn compile
-mvn test
-mvn checkstyle:check
-mvn package -DskipTests
+mvn clean package dependency:copy-dependencies -DincludeScope=runtime
 ```
 
-Ожидается BUILD SUCCESS. В существующих тестах 19 методов; добавлен 1 тест на метрики. Итого 20 тестов при штатном запуске.
+Нужен JDK 17 или новее и Maven. Checkstyle и JUnit запускаются при package.
+Получатся target/music-lab-1.0-SNAPSHOT.jar и библиотеки в target/dependency/.
+JAR содержит Main-Class и Class-Path, поэтому запускать его надо рядом с dependency/.
 
-4. Запустить `src/main/java/musicservice/Application.java` через зеленую стрелку рядом с main. Альтернатива: из CMD выполнить `run.cmd` (собирает проект и копирует runtime-зависимости; при первом запуске Maven может скачать dependency plugin). Обычный `java -jar` не подходит: JAR не содержит внешние библиотеки.
-5. Не закрывать приложение. В консоли будет меню. При запуске создается плейлист с тремя треками, поэтому начальные счетчики 4/4/0/0/0. Команды вводятся по одной с Enter.
-6. Открыть http://localhost:8081/metrics — пять счетчиков должны быть видны в текстовом виде.
-
-## 2. Prometheus и Grafana через Docker Desktop (основной вариант)
-
-Если Docker Desktop еще не установлен, установить его с официального сайта https://www.docker.com/products/docker-desktop/ и запустить (Linux containers). Если Windows попросит включить WSL 2, выполнить требования установщика и перезапустить ПК. Docker нужен только для Prometheus и Grafana, Java запускается отдельно как выше. Если Docker использовать нельзя, см. раздел 7.
-
-В отдельном CMD, в корне проекта:
+### Два окружения — без повторной сборки
 
 ```bat
-docker compose up -d
-docker compose ps
+certutil -hashfile target\music-lab-1.0-SNAPSHOT.jar SHA256
+java -Dapp.config=config/dev.properties -jar target/music-lab-1.0-SNAPSHOT.jar --demo
+java -Dapp.config=config/test.properties -jar target/music-lab-1.0-SNAPSHOT.jar --demo
+certutil -hashfile target\music-lab-1.0-SNAPSHOT.jar SHA256
 ```
 
-Первая команда скачивает образы и запускает два сервиса, вторая проверяет состояние. Настройки уже лежат в `compose.yaml` и `monitoring/`. Grafana автоматически получит Data Source и Dashboard из файлов. Порты: Java 8081, Prometheus 9090, Grafana 3000.
+В обоих сценариях программа пытается добавить 5 разных треков и 4 раза
+прослушать первый трек (2 минуты за попытку).
 
-- http://localhost:9090/targets — job `music-service`, Target UP. Прометеус опрашивает `host.docker.internal:8081/metrics` каждые 5 секунд. Если DOWN, проверить Java, endpoint и разрешение доступа из Docker через Windows Firewall для частной сети.
-- http://localhost:9090/graph — в поле Expression по очереди ввести запросы из раздела 3, Execute. Вкладка Table показывает число, Graph — график.
-- http://localhost:3000 — логин `admin`, пароль `admin` (только локальная учебная среда); при запросе смены пароля можно выбрать Skip либо установить свой пароль. Открыть Connections -> Data sources -> Prometheus; URL `http://prometheus:9090`. Нажать Save & test, если кнопка доступна; иначе проверить через Explore и любой запрос. Этот адрес доступен Grafana внутри Docker, а не браузеру напрямую.
-- http://localhost:3000/d/music-service-lr6 — Dashboard Music Service Monitoring (или Dashboards -> Music Service -> Music Service Monitoring). Установить период Last 15 minutes и обновление 5s. На панели 5 числовых показателей и один график. Не использовать старые данные как доказательство новой операции.
+| Результат | dev | test |
+|---|---:|---:|
+| Добавлено треков | 2 | 4 |
+| Отклонено добавлений | 3 | 1 |
+| Успешных прослушиваний | 1 | 3 |
+| Отклонено прослушиваний | 3 | 1 |
+| Listening used | 2 min | 6 min |
 
-## 3. Эксперимент для защиты
+Лимит dev равен 3 минутам, но второе двухминутное прослушивание превысило бы его.
+Ожидаемые отказы бизнес-операций — не ошибка сборки, это успешная демонстрация лимита.
 
-Сначала показать начальные значения и не закрывать Java. Вводить команды в консоли запущенного приложения, а не в CMD с Docker. Подождать 5–10 секунд после каждого этапа для scrape и обновления Grafana.
-
-| PromQL | Сразу после запуска | После команд 1, 2, 1 | После команды 3 | После команды 4 (доп.) |
-|---|---:|---:|---:|---:|
-| `application_operations_total` | 4 | 7 | 8 | 9 |
-| `application_operations_success_total` | 4 | 7 | 7 | 7 |
-| `application_operations_error_total` | 0 | 0 | 1 | 2 |
-| `music_track_playback_total` | 0 | 3 | 3 | 3 |
-| `music_track_unavailable_total` | 0 | 0 | 1 | 1 |
-
-Это расчетные ожидаемые значения при точной последовательности действий, а не результаты проведенного здесь запуска. Команды 1 и 2 моделируют успешное воспроизведение, 3 — недоступный трек, 4 — попытка добавить дубликат. 5 выводит плейлист и не учитывается как операция мониторинга; 0 завершает приложение. Общий счетчик учитывает создание плейлиста, добавление треков и попытки воспроизведения. Каждая учтенная операция относится к успешным либо ошибочным. При ошибке воспроизведения появляется WARN в консоли, одновременно растут счетчики ошибок и недоступных треков. При перезапуске приложения счетчики обнуляются и вновь выполняются четыре стартовые операции; история временных рядов Prometheus сохраняется отдельно.
-
-## 4. Git и Jenkins
-
-В новом каталоге уже находится `.git` с историей старого проекта и его origin. Сначала проверить `git remote -v`, `git branch --show-current`, `git status`. Не использовать force push. Если это не ваш удаленный репозиторий, сначала изменить origin на свой.
+В режиме --demo без MUSIC_ADMIN_TOKEN программа показывает отказ в изменении аккаунта
+и пропускает разрешенную операцию. Для локальной проверки можно ввести произвольный
+**фиктивный** токен в переменную среды вручную:
 
 ```bat
+set /p MUSIC_ADMIN_TOKEN=Enter a fake test token:
+java -Dapp.config=config/dev.properties -jar target/music-lab-1.0-SNAPSHOT.jar --demo-with-account
+set "MUSIC_ADMIN_TOKEN="
+```
+
+Ожидается: Without token: DENIED; notifications=true,
+затем With credential: OK; notifications=false. Содержимое токена не логируется.
+Настоящие пароли/токены не использовать. В Jenkins будет использован Credentials.
+
+### Проверка конфигурации без выполнения операций
+
+```bat
+java -Dapp.config=config/dev.properties -jar target/music-lab-1.0-SNAPSHOT.jar --check-config
+java -Dapp.config=config/examples/invalid.properties -jar target/music-lab-1.0-SNAPSHOT.jar --check-config
+echo %ERRORLEVEL%
+```
+
+Первая команда: CONFIGURATION OK.
+Вторая: CONFIGURATION ERROR: demo.max.listening.minutes must be greater than zero.
+Код завершения второй команды: 2.
+
+Проверка переменной окружения (без -Dapp.config):
+
+```bat
+set "APP_CONFIG=config/test.properties"
+java -jar target/music-lab-1.0-SNAPSHOT.jar --check-config
+set "APP_CONFIG="
+```
+
+### Итоговый эксперимент без пересборки JAR
+
+```bat
+copy config\dev.properties config\experiment.local.properties
+notepad config\experiment.local.properties
+```
+
+Измените только playlist.max.tracks=2 на playlist.max.tracks=3, сохраните файл.
+(Файл experiment.local.properties игнорируется Git.)
+
+```bat
+java -Dapp.config=config/experiment.local.properties -jar target/music-lab-1.0-SNAPSHOT.jar --demo
+certutil -hashfile target\music-lab-1.0-SNAPSHOT.jar SHA256
+del config\experiment.local.properties
+```
+
+Ожидается Playlist size: 3 и та же SHA256, что и при первом запуске. Это доказывает,
+что конфигурация внешняя и изменение не требует компиляции.
+
+### Интерактивный режим и метрики ЛР №6
+
+```bat
+java -Dapp.config=config/test.properties -jar target/music-lab-1.0-SNAPSHOT.jar
+```
+
+Открывается меню. 1/2 — прослушивание, 3 — недоступный трек, 4 — дубликат,
+5 — плейлист/время, 6 — добавить новый трек, 0 — выход.
+Метрики доступны на http://localhost:8081/metrics до выхода.
+Prometheus/Grafana запускаются как в ЛР №6. Для автоматической демонстрации
+HTTP-сервер не запускается, поэтому Jenkins не зависает и не занимает порт.
+
+Альтернативный запуск с пересборкой: run.cmd dev --demo
+или run.cmd test (интерактивный режим).
+
+## 3. Git и Jenkins (сохраняем предыдущую Job)
+
+В архиве оставлена исходная история Git из ЛР №6 и remote origin. Изменения ЛР №7
+не закоммичены, чтобы вы сделали собственный commit после проверки. В CMD:
+
+```bat
+git status
+git remote -v
 git add -A
-git commit -m "Lab 6: add monitoring with Prometheus and Grafana"
+git diff --cached --stat
+git commit -m "Lab 7: configuration management, variant 11"
 git push origin main
 ```
 
-Если Git не знает имя/email, настроить `git config user.name "Your Name"` и `git config user.email "your-email@example.com"` (подставить свои данные). Если сервер содержит более новые коммиты, сначала согласовать изменения (`git pull --rebase`, решив конфликты при необходимости). Не добавлять `target`, `.idea`, `.vscode`.
+Если Git просит настроить имя/email — укажите собственные. Если удаленная ветка
+ушла вперед после создания предоставленного архива, не используйте force push:
+сначала проверьте историю git fetch / git log и согласуйте изменения.
+Remote в архиве: https://github.com/wflizzz/music-lab.git.
 
-В Jenkins открыть Job из ЛР5 -> Configure. Тип Pipeline, Definition: Pipeline script from SCM, SCM: Git, URL того же репозитория, branch `*/main`, Script Path `Jenkinsfile`. Save -> Build Now. Проверить Console Output: SHA коммита, Checkout, Build, Static Analysis, Test, Package, Finished: SUCCESS. Pipeline сохраняет JUnit-отчет и JAR. Для работы Jenkins нужны доступные из его среды Java, Maven и Git. Новый Jenkinsfile не привязан к пути старого ПК и не использует принудительный offline. Если Jenkins на старом Windows ПК использует отдельный кэш Maven и не может скачать зависимости, см. примечание ниже.
+### Credentials — сделать до запуска Jenkins
 
-Если Jenkins не видит `mvn`, указать установленный Maven в Manage Jenkins -> Tools и добавить в Jenkinsfile блок `tools { maven 'ИМЯ_НАСТРОЕННОГО_MAVEN' }` после `agent any` (имя должно совпадать с настройками Jenkins). Если отсутствуют зависимости, использовать доступ к Maven Central либо заполнить локальный Maven-кэш Jenkins. В исходном Jenkinsfile использовался `C:/ProgramData/Jenkins/.jenkins/.m2/repository`: при наличии именно этой папки и необходимости можно добавить `-Dmaven.repo.local=C:/ProgramData/Jenkins/.jenkins/.m2/repository` к каждой Maven-команде в Jenkinsfile. Не включать `-o`, пока все зависимости и плагины не скачаны. Jenkins работает под своей учетной записью, поэтому кэш обычного пользователя может быть недоступен.
+1. Откройте Jenkins: http://localhost:8080.
+2. Manage Jenkins → Credentials → System → Global credentials (unrestricted).
+3. Add Credentials. Kind: Secret text; Scope: Global.
+4. Secret: придумайте любое фиктивное тестовое значение (не пароль от ваших сервисов).
+5. ID: music-admin-token (точно так, как в Jenkinsfile).
+6. Description: Lab 7 demo token. Create.
 
-## 5. Повторный цикл изменения кода (Part 12)
+В Jenkinsfile withCredentials привязывает секрет к MUSIC_ADMIN_TOKEN только
+на этапе Application Demo. Java берет его через System.getenv. Учебная операция
+changeNotifications проверяет предоставленный ключ и изменяет email-уведомления
+пользователя. Сначала демонстрируется отказ без ключа, затем успешное изменение.
+Токен не передается аргументом командной строки, не печатается, не находится в
+.properties и не добавляется в Git. Это учебная модель проверки доступа,
+а не полноценная система аутентификации.
 
-Для демонстрации полного цикла после первого успешного Pipeline:
+### Pipeline
 
-1. Остановить Java командой 0. В `Application.java` перед `metrics.startServer();` добавить строку `service.playTrack(PLAYLIST_ID, track3, true);` — теперь приложение при запуске дополнительно воспроизводит третий трек.
-2. Выполнить `mvn test`, затем `git add src/main/java/musicservice/Application.java`, `git commit -m "Demonstrate playback metric after code change"`, `git push origin main`.
-3. В Jenkins нажать Build Now. Показать новый commit SHA и успешные стадии. Затем обновить Maven-проект и запустить новую версию Application (или `run.cmd`).
-4. Сравнить начальные значения: Total Operations = 5, Successful Operations = 5, Errors = 0, Successful Track Playbacks = 1, Unavailable Track Attempts = 0. Счетчик воспроизведений вырос на единицу из-за новой строки кода. Повторить команды 1 и 3 и показать изменение чисел и графика.
+Если существующая music-lab-pipeline настроена как Pipeline script from SCM,
+оставьте Git URL, ветку main и Script Path: Jenkinsfile. Если Job отсутствует:
+New Item → Pipeline → Pipeline script from SCM → Git, Repository URL —
+ваш origin, Branch Specifier */main, Script Path Jenkinsfile → Save.
 
-## 6. Что открывать преподавателю
+После push запустите Build Now (при первом применении нового Jenkinsfile нужный
+параметр может появиться только после первого запуска). Затем Build with Parameters:
+APP_ENV = dev → Build. Повторите с APP_ENV = test.
 
-1. `pom.xml`: зависимости `micrometer-core` (API счетчиков) и `micrometer-registry-prometheus` (экспорт в формате Prometheus).
-2. `MusicMetrics.java`: пять Counter, `register(registry)`, `increment()`, `registry.scrape()`, HTTP server `/metrics` на порту 8081. Micrometer преобразует имена с точками в имена с подчеркиваниями и суффиксом `_total`.
-3. `PlaylistService.java`: `createPlaylist`, `addTrack`, `playTrack`; показать `recordTrackPlaySuccess()` и `recordTrackUnavailable()` — счетчики изменяются в бизнес-логике. `recordError()` используется и для других ошибочных сценариев.
-4. `MusicMetricsTest.java`: проверка экспорта и точных значений счетчиков после успешных и ошибочных операций. Maven test/Checkstyle.
-5. `Application.java`: интерактивное меню; запустить. Показать `/metrics` в браузере.
-6. `monitoring/prometheus.yml`: адрес приложения, путь `/metrics`, интервал 5 секунд. Открыть Targets, показать UP, выполнить PromQL.
-7. Grafana: Data Source Prometheus, Dashboard, пять stat-панелей и график. Провести эксперимент из раздела 3, сравнить числовые показатели и сообщения Logging.
-8. Git: `git log -2 --oneline`, удаленный репозиторий, `Jenkinsfile` и Jenkins Console Output. Показать полный цикл из раздела 5.
+Этапы: Checkout → Build → Static Analysis → Test → Package →
+Configuration Check → Application Demo. На Configuration Check происходит
+загрузка выбранного файла и проверка соответствия app.environment выбору Jenkins.
+Если конфигурация неверна — java возвращает 2, bat помечает stage как failed,
+Application Demo не выполняется. Application Demo использует ту же конфигурацию
+и Credential. Успешный сценарий завершается автоматически.
 
-Короткая теория: Monitoring — наблюдение за работающей системой по числовым метрикам; Logging — текстовые записи событий; Static Analysis — проверка исходного кода без выполнения приложения. Counter — накопительный счетчик. Scrape — периодический запрос Prometheus к endpoint; Target — источник метрик; UP означает успешный опрос, DOWN — неуспешный. Time Series — значения метрики с отметками времени. PromQL — язык запросов. Grafana визуализирует данные из Prometheus (Data Source). Dashboard — набор панелей, Panel — один показатель или график. Метрики доказывают работу интеграции, если меняются после реальных операций приложения.
-
-## 7. Если Docker Desktop недоступен: нативный запуск Windows
-
-Можно установить Prometheus и Grafana отдельно с официальных сайтов https://prometheus.io/download/ и https://grafana.com/grafana/download/. Java-приложение остается тем же.
-
-1. Распаковать Windows-архив Prometheus. В CMD из его папки запустить (путь заменить на реальный):
+Сохранена настройка прежнего Windows-агента: MAVEN_OPTS указывает на
+C:/ProgramData/Jenkins/maven-repository, Maven запускается в offline-режиме.
+Если Jenkins сообщает, что dependency:copy-dependencies plugin/dependency отсутствует
+в локальном кэше, заранее загрузите его в этот репозиторий в CMD с доступом к Maven Central
+(при необходимости с правами записи в каталог Jenkins):
 
 ```bat
-prometheus.exe --config.file="D:\labs\music-lab-lr6\monitoring\prometheus-local.yml"
+set "MAVEN_OPTS=-Dmaven.repo.local=C:/ProgramData/Jenkins/maven-repository"
+mvn clean package dependency:copy-dependencies -DincludeScope=runtime
+set "MAVEN_OPTS="
 ```
 
-2. Открыть `http://localhost:9090/targets` и проверить UP. Запустить Grafana согласно ее установке (Windows service либо `bin\grafana-server.exe` из корня распакованной Grafana). Открыть `http://localhost:3000`.
-3. В Grafana: Connections -> Data sources -> Add data source -> Prometheus; URL `http://localhost:9090`; Save & test. В адресной строке открытого Data Source скопировать UID после `/edit/` (обычно путь `/connections/datasources/edit/<UID>`). Сделать копию `monitoring/grafana/dashboards/music-service.json`, заменить все `music-prometheus` на этот UID. Dashboards -> New -> Import -> Upload dashboard JSON file -> выбрать измененную копию -> Import. Если адрес UI отличается, UID доступен через настройки источника данных. Готовые панели и PromQL останутся теми же.
+Либо с разрешения преподавателя уберите -o в Jenkinsfile при доступе к интернету.
+Если Jenkins сообщает об отсутствии credentials — проверьте ID music-admin-token
+и доступность Credential для текущей Job (Secret text, Global).
 
-Не запускайте Docker- и нативные экземпляры одновременно на одинаковых портах. Для остановки Docker-версии выполнить `docker compose down` (данные сохранятся). `docker compose down -v` удаляет накопленную историю и настройки Grafana, использовать только осознанно для чистого старта.
+## 4. Что открывать и говорить на защите
 
-## Статус проверки
+1. config/dev.properties и config/test.properties — показать два различных лимита.
+2. ApplicationConfig.java — selectPath, Properties.load, required, positiveInteger.
+   «Настройки читаются один раз при старте. Невалидная конфигурация завершает запуск».
+3. PlaylistService.java — addTrack проверяет playlist.max.tracks; playTrack проверяет
+   накопленное время пользователя перед воспроизведением. Объект ApplicationConfig
+   передается в конструктор, а не создается внутри бизнес-метода.
+4. Запустить пару команд из раздела 2. Показать 2 vs 4 трека, 2 vs 6 минут,
+   отклоненные операции и одинаковый SHA256 JAR. Показать эксперимент с локальной копией.
+5. Негативная конфигурация — invalid.properties, нулевой лимит, exit code 2.
+6. JUnit: ApplicationConfigTest (загрузка, приоритет, отсутствие файла, значения,
+   окружение), ConfiguredPlaylistServiceTest (разные лимиты, учет по пользователю),
+   AccountSettingsServiceTest (запрет без секрета и успех с правильным ключом).
+   Прежние тесты сохранены и используют явно переданную тестовую конфигурацию.
+7. AccountSettingsService.java и .gitignore — секрет нигде не сохраняется.
+   Показать только ID Credential в Jenkins (не раскрывать поле Secret).
+8. Jenkinsfile: choice APP_ENV, Configuration Check, withCredentials и bat.
+   Jenkins — две сборки, Console Output; выбранное окружение, CONFIGURATION OK,
+   разные результаты демонстрации и With credential: OK; notifications=false.
+   Успешный результат — зеленые стадии и BUILD SUCCESS.
+9. Git: git log -2 --oneline, git status, последний commit на GitHub.
 
-Содержимое XML, YAML, JSON и ссылки между конфигурациями проверены статически. Maven и Docker отсутствуют в среде подготовки архива, сетевой доступ к Maven Central недоступен, поэтому фактический запуск измененного проекта, JUnit, Prometheus, Grafana и Jenkins нужно выполнить на вашем ПК. Готовые конфигурации не являются доказательством уже успешного запуска. Длительность операции не добавлена, поскольку по методичке эта панель требуется только при наличии соответствующей метрики.
+Краткая формулировка:
+«В ЛР №7 я вынесла настройки музыкального сервиса из кода во внешние .properties.
+В dev и test отличаются лимит плейлиста и лимит времени демопрослушивания.
+Модуль конфигурации проверяет обязательные значения до бизнес-операций.
+Один JAR работает с разными файлами. Jenkins выбирает окружение через APP_ENV,
+проверяет конфигурацию, затем запускает демонстрацию. Тестовый ключ приходит
+из Jenkins Credentials и используется при изменении настройки аккаунта,
+не записываясь в Git или лог».
+
+## 5. Контрольные вопросы (коротко)
+
+- Configuration Management — управление настройками, их хранением, проверкой и применением.
+- Environment — окружение запуска (dev — разработка, test — проверка).
+- .properties — текстовые пары ключ=значение; java.util.Properties читает этот формат.
+- Внешний файл конфигурации изменяется без пересборки JAR; ресурс внутри JAR — часть сборки.
+- Environment Variables — переменные процесса ОС; Java читает их System.getenv.
+- Default Value — значение по умолчанию для необязательного параметра. Обязательные
+  параметры нельзя молча подменять при ошибке.
+- Configuration Validation — проверка наличия, типа, диапазона и допустимых значений.
+- Secrets — конфиденциальные данные. Jenkins Credentials позволяет хранить и передавать
+  их этапам Pipeline; нельзя выводить значение в логи.
+- .gitignore предотвращает случайное добавление новых файлов, но не удаляет уже
+  отслеживаемые файлы или предыдущие записи из истории Git.
+- Logging позволяет определить окружение, успешную загрузку и причину отказа.
+- --check-config только проверяет конфигурацию; --demo выполняет бизнес-операции.
+
+## 6. Статус проверки
+
+Исходные Java-классы скомпилированы с настройкой языка Java 17; при локальной
+проверке с временными заменами библиотечных API выполнена логика 31 тестового
+метода, оба сценария dev/test и ошибочные конфигурации. Это не заменяет
+проверку с настоящими зависимостями Maven; временные замены в архив не включены.
+В среде подготовки отсутствуют Maven, Jenkins и доступ к Maven Central.
+Полноценную Maven-сборку, настоящий JUnit/Checkstyle и Jenkins нужно запустить
+на вашем ПК. Никакие логи успешной сборки Jenkins не подделывались.

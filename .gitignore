@@ -3,3 +3,11 @@ target/
 .vscode/
 *.iml
 *.log
+
+# Local configuration and secrets
+.env
+.env.*
+config/local.properties
+config/secrets.properties
+config/*.local.properties
+config/*.secret.properties
