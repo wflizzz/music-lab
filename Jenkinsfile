@@ -23,25 +23,25 @@ pipeline {
 
         stage('Build') {
             steps {
-                bat 'mvn -o clean compile'
+                bat 'mvn clean compile'
             }
         }
 
         stage('Static Analysis') {
             steps {
-                bat 'mvn -o checkstyle:check'
+                bat 'mvn checkstyle:check'
             }
         }
 
         stage('Test') {
             steps {
-                bat 'mvn -o test'
+                bat 'mvn test'
             }
         }
 
         stage('Package') {
             steps {
-                bat 'mvn -o package -DskipTests dependency:copy-dependencies -DincludeScope=runtime'
+                bat 'mvn package -DskipTests dependency:copy-dependencies -DincludeScope=runtime'
             }
         }
 
